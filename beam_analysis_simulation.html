@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beam SFD and BMD Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f8fafc; font-family: 'Inter', sans-serif; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); padding: 24px; margin-bottom: 24px; }
+        canvas { max-height: 300px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-slate-800">Homework Assignment 3: Beam Analysis</h1>
+            <p class="text-slate-500 mt-2">Shear Force and Bending Moment Diagrams</p>
+        </header>
+
+        <!-- Beam visualization -->
+        <div class="card overflow-hidden">
+            <h2 class="text-lg font-semibold mb-4 text-slate-700">Beam Setup (L = 4m, P = 10kN at Midpoint)</h2>
+            <div class="relative h-24 bg-slate-100 rounded border-2 border-slate-300 flex items-center">
+                <!-- Supports -->
+                <div class="absolute bottom-0 left-0 -mb-2 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[15px] border-b-slate-600" title="Pin Support"></div>
+                <div class="absolute bottom-0 right-0 -mb-2 w-4 h-4 rounded-full bg-slate-600 border-2 border-slate-400" title="Roller Support"></div>
+                
+                <!-- Force Arrow -->
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                    <div class="w-1 h-8 bg-pink-500"></div>
+                    <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[10px] border-t-pink-500"></div>
+                    <span class="text-xs font-bold text-pink-600 mt-1">10 kN</span>
+                </div>
+
+                <!-- Labels -->
+                <div class="absolute bottom-4 left-4 text-xs font-mono">B (5kN ↑)</div>
+                <div class="absolute bottom-4 right-4 text-xs font-mono text-right">C (5kN ↑)</div>
+                
+                <!-- Dimension lines -->
+                <div class="absolute -bottom-8 left-0 w-1/2 border-t border-slate-400 flex justify-center"><span class="text-[10px] bg-white px-1 -mt-2">2.0 m</span></div>
+                <div class="absolute -bottom-8 right-0 w-1/2 border-t border-slate-400 flex justify-center"><span class="text-[10px] bg-white px-1 -mt-2">2.0 m</span></div>
+            </div>
+            <div class="mt-12"></div>
+        </div>
+
+        <!-- SFD -->
+        <div class="card">
+            <h2 class="text-lg font-semibold mb-2 text-slate-700">Shear Force Diagram (SFD)</h2>
+            <p class="text-sm text-slate-500 mb-4">Values in kN</p>
+            <canvas id="sfdChart"></canvas>
+            <div class="mt-4 text-sm text-slate-600 italic">
+                Note: Positive shear for the first 2m, jumping down by 10kN at the point load.
+            </div>
+        </div>
+
+        <!-- BMD -->
+        <div class="card">
+            <h2 class="text-lg font-semibold mb-2 text-slate-700">Bending Moment Diagram (BMD)</h2>
+            <p class="text-sm text-slate-500 mb-4">Values in kNm</p>
+            <canvas id="bmdChart"></canvas>
+            <div class="mt-4 text-sm text-slate-600 italic">
+                Note: Maximum moment of 10 kNm occurs exactly at the 2m mark.
+            </div>
+            <div class="mt-4 text-sm text-slate-600 italic">
+                Creator: Christian Afrane |Aerospace Engineering Student
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const setupChart = (id, label, data, color, yLabel) => {
+            const ctx = document.getElementById(id).getContext('2d');
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [0, 0.5, 1, 1.5, 2, 2, 2.5, 3, 3.5, 4],
+                    datasets: [{
+                        label: label,
+                        data: data,
+                        borderColor: color,
+                        backgroundColor: color.replace('1)', '0.1)'),
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Distance (m)' },
+                            grid: { color: '#e2e8f0' }
+                        },
+                        y: { 
+                            title: { display: true, text: yLabel },
+                            grid: { color: '#e2e8f0' },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        };
+
+        window.onload = () => {
+            // SFD Data: Constant +5, then constant -5
+            // Added duplicate '2' to represent the sudden jump
+            const sfdData = [5, 5, 5, 5, 5, -5, -5, -5, -5, -5];
+            setupChart('sfdChart', 'Shear Force (kN)', sfdData, 'rgba(59, 130, 246, 1)', 'V (kN)');
+
+            // BMD Data: Linear up to 10, then linear down to 0
+            const bmdData = [0, 2.5, 5, 7.5, 10, 10, 7.5, 5, 2.5, 0];
+            setupChart('bmdChart', 'Bending Moment (kNm)', bmdData, 'rgba(16, 185, 129, 1)', 'M (kNm)');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Goldilocks Zone: Hunting for Habitable Worlds</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Cosmic Neutral -->
+    <!-- Background: Stone-50 (Light, warm grey) -->
+    <!-- Primary Text: Slate-900 -->
+    <!-- Accents: Amber-500 (Stars/Heat), Cyan-600 (Liquid Water), Indigo-900 (Deep Space/UI) -->
+
+    <!-- Application Structure Plan:
+         1. Hero Section: Hook and Definition.
+         2. Interactive Simulator (The Core Mechanic): Users adjust Star Type and Distance to see if water stays liquid. This builds intuition about the Inverse Square Law. NOW includes LLM Planetary Profile Generation.
+         3. Comparative Analysis (Data View): A Scatter Plot (Chart.js) placing known exoplanets against the Habitable Zone band.
+         4. The Atmosphere Factor (Complexity Layer): Exploring how Greenhouse gases extend/shift the zone. NOW includes LLM-powered Biosignature Q&A.
+         5. Exoplanet Cards (Details): Specific data on Earth-analogs.
+         Rationale: Logic flows from Simple Definition -> Interactive Physics -> Real World Data -> Complex Nuance.
+    -->
+
+    <!-- Visualization & Content Choices:
+         1. Interactive Habitability Calculator:
+            - Goal: Inform/Change.
+            - Method: HTML Sliders + JS Logic updating a visual Gauge.
+            - Interaction: Added LLM generation (Generate Profile) based on user input for deep analysis.
+         2. Exoplanet Distribution Chart:
+            - Goal: Relationships/Compare.
+            - Method: Chart.js Scatter Plot with logarithmic X-axis.
+            - Justification: Shows that the "Zone" moves based on the star, visualizing the concept of specific habitable regions.
+         3. Planetary Composition Radar:
+            - Goal: Compare.
+            - Method: Chart.js Radar Chart.
+            - Justification: Comparing Earth vs. Super-Earths on multiple metrics (Mass, Radius, Flux).
+         4. Biosignature Q&A:
+            - Goal: Synthesize/Explain.
+            - Method: Text Input + LLM API call with grounding.
+            - Justification: Allows users to ask complex questions directly about the atmosphere layer.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf9; /* stone-50 */
+            color: #0f172a; /* slate-900 */
+        }
+        h1, h2, h3, .brand-font {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            height: 400px;
+            max-height: 500px;
+        }
+        .gauge-segment {
+            transition: all 0.3s ease;
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e5e7eb;
+            border-radius: 2px;
+        }
+        .planet-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .planet-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-amber-900">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-stone-50/90 backdrop-blur-md border-b border-stone-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="w-4 h-4 rounded-full bg-amber-500"></div>
+                    <span class="text-xl font-bold brand-font tracking-tight text-slate-900">Afranium<span class="text-amber-600">Simu</span>lations</span>
+                </div>
+                <div class="hidden md:flex space-x-8 text-sm font-medium text-slate-600">
+                    <a href="#simulator" class="hover:text-amber-600 transition-colors">Simulator</a>
+                    <a href="#distribution" class="hover:text-amber-600 transition-colors">Star Types</a>
+                    <a href="#candidates" class="hover:text-amber-600 transition-colors">Candidates</a>
+                    <a href="#atmosphere" class="hover:text-amber-600 transition-colors">Atmospheres</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="relative overflow-hidden pt-16 pb-24 bg-white">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold uppercase tracking-wide mb-6 border border-amber-100">
+                <span>Astrophysics Report</span>
+                <span class="w-1 h-1 rounded-full bg-amber-400"></span>
+                <span>Habitability</span>
+            </div>
+            <h1 class="text-5xl md:text-7xl font-bold text-slate-900 tracking-tight mb-6">
+                The <span class="text-amber-500">Goldilocks</span> Zone
+            </h1>
+            <p class="text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
+                Not too hot. Not too cold. Just right. Explore the narrow band around stars where liquid water—and potentially life—can exist.
+            </p>
+            
+            <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+                <div class="p-6 bg-stone-50 rounded-xl border border-stone-100 text-left">
+                    <div class="text-2xl mb-2">🔥</div>
+                    <h3 class="font-bold text-slate-900">Stellar Flux</h3>
+                    <p class="text-sm text-slate-500 mt-1">The amount of energy a planet receives from its host star.</p>
+                </div>
+                <div class="p-6 bg-stone-50 rounded-xl border border-stone-100 text-left">
+                    <div class="text-2xl mb-2">💧</div>
+                    <h3 class="font-bold text-slate-900">Liquid Water</h3>
+                    <p class="text-sm text-slate-500 mt-1">The essential solvent for life as we know it.</p>
+                </div>
+                <div class="p-6 bg-stone-50 rounded-xl border border-stone-100 text-left">
+                    <div class="text-2xl mb-2">🛡️</div>
+                    <h3 class="font-bold text-slate-900">Atmosphere</h3>
+                    <p class="text-sm text-slate-500 mt-1">Pressure and composition determine surface temperature.</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Section 1: The Simulator -->
+    <section id="simulator" class="py-20 bg-stone-100">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="md:grid md:grid-cols-12 gap-12 items-start">
+                
+                <!-- Intro Text & LLM Output -->
+                <div class="md:col-span-4 mb-8 md:mb-0">
+                    <h2 class="text-3xl font-bold text-slate-900 mb-4 brand-font">Habitability Calculator</h2>
+                    <p class="text-slate-600 mb-6 leading-relaxed">
+                        The location of the Habitable Zone (HZ) isn't fixed; it depends entirely on the star. A massive, hot star pushes the zone far away, while a cool Red Dwarf pulls it in close.
+                    </p>
+                    <p class="text-slate-600 text-sm mb-6">
+                        <strong>Instructions:</strong> Use the sliders to change the Star's Luminosity and the Planet's Distance. Watch how the surface conditions change.
+                    </p>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200 mb-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-slate-800">Current Status</h4>
+                            <span id="status-badge" class="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs font-bold uppercase">Frozen</span>
+                        </div>
+                        <div class="text-4xl font-bold text-slate-900 mb-1" id="temp-display">-18°C</div>
+                        <p class="text-xs text-slate-500">Estimated Equilibrium Temperature</p>
+                    </div>
+
+                    <!-- LLM Feature 1 Trigger -->
+                    <button onclick="generatePlanetaryProfile()" id="profile-btn" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition-colors shadow-lg">
+                        Generate Planetary Profile ✨
+                    </button>
+
+                    <!-- LLM Feature 1 Output -->
+                    <div id="profile-output" class="mt-6 p-4 bg-white rounded-xl border border-stone-200 hidden">
+                        <h4 class="text-sm font-bold text-slate-800 mb-2">LLM Analysis:</h4>
+                        <div id="profile-content" class="text-sm text-slate-600 leading-relaxed"></div>
+                        <div id="profile-citations" class="mt-3 border-t pt-2 text-[10px] text-slate-500 hidden"></div>
+                    </div>
+                    <div id="profile-loading" class="mt-6 p-4 bg-white rounded-xl border border-stone-200 text-center text-sm text-indigo-500 hidden">
+                        Analyzing cosmic data...
+                    </div>
+                </div>
+
+                <!-- Interactive UI -->
+                <div class="md:col-span-8 bg-white p-8 rounded-2xl shadow-lg border border-stone-200">
+                    
+                    <!-- Visualization Area -->
+                    <div class="relative h-48 bg-slate-900 rounded-xl mb-8 overflow-hidden flex items-center justify-center">
+                        <!-- Star -->
+                        <div id="sim-star" class="absolute left-8 w-16 h-16 bg-amber-400 rounded-full shadow-[0_0_50px_rgba(251,191,36,0.5)] transition-all duration-500 z-10 flex items-center justify-center text-xs font-bold text-amber-900">
+                            Star
+                        </div>
+                        
+                        <!-- Zone Gradient Overlay -->
+                        <div id="hz-zone" class="absolute top-0 bottom-0 bg-gradient-to-r from-red-900/0 via-green-500/20 to-blue-900/0 transition-all duration-500" style="left: 30%; width: 40%;"></div>
+
+                        <!-- Planet -->
+                        <div id="sim-planet" class="absolute w-6 h-6 bg-blue-300 rounded-full shadow-lg border-2 border-white transition-all duration-300 z-20" style="left: 20%;"></div>
+                        
+                        <!-- Orbital Lines -->
+                        <div class="absolute inset-0 opacity-10" style="background-image: repeating-linear-gradient(90deg, transparent, transparent 49px, #fff 50px);"></div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="space-y-8">
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-semibold text-slate-700">Star Luminosity (Sun = 1.0)</label>
+                                <span id="lum-val" class="text-sm font-mono text-amber-600">1.0 L☉</span>
+                            </div>
+                            <input type="range" id="lum-slider" min="0.1" max="4.0" step="0.1" value="1.0">
+                            <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                <span>Red Dwarf (0.1)</span>
+                                <span>Sun-like (1.0)</span>
+                                <span>Giant (4.0)</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-semibold text-slate-700">Orbital Distance (AU)</label>
+                                <span id="dist-val" class="text-sm font-mono text-blue-600">1.0 AU</span>
+                            </div>
+                            <input type="range" id="dist-slider" min="0.1" max="5.0" step="0.1" value="1.5"> <!-- Start at 1.5 to enable interaction -->
+                             <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                <span>Mercury (0.4)</span>
+                                <span>Earth (1.0)</span>
+                                <span>Jupiter (5.2)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 2: Star Types & Data -->
+    <section id="distribution" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-12">
+                <h2 class="text-3xl font-bold text-slate-900 brand-font">Stellar Classification & The Zone</h2>
+                <p class="mt-4 text-slate-600 max-w-3xl leading-relaxed">
+                    Astronomers classify stars by spectral type (Temperature). The chart below plots real exoplanet discoveries relative to their star's habitable zone. Notice how M-dwarf planets (left side) must orbit extremely close to be warm enough.
+                </p>
+            </div>
+
+            <div class="bg-stone-50 rounded-2xl p-6 border border-stone-100">
+                <!-- CHART CONTAINER -->
+                <div class="chart-container">
+                    <canvas id="stellarChart"></canvas>
+                </div>
+                <div class="mt-6 text-center">
+                    <div class="inline-flex gap-6 text-sm text-slate-600">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-red-500 opacity-50"></span> Too Hot
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-green-500 opacity-50"></span> Habitable Zone
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-blue-500 opacity-50"></span> Too Cold
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 3: Top Candidates -->
+    <section id="candidates" class="py-20 bg-stone-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-12">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-900 brand-font">Top Candidates</h2>
+                    <p class="mt-2 text-slate-600">Worlds with the highest Earth Similarity Index (ESI).</p>
+                </div>
+                <!-- Interactive Filter -->
+                <div class="mt-4 md:mt-0">
+                    <select id="planet-selector" class="block w-full rounded-md border-stone-300 bg-white py-2 pl-3 pr-10 text-base focus:border-amber-500 focus:outline-none focus:ring-amber-500 sm:text-sm shadow-sm">
+                        <option value="earth">Compare to: Earth</option>
+                        <option value="mars">Compare to: Mars</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                
+                <!-- Radar Chart Area -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 text-center">Planetary Vital Statistics</h3>
+                    <div class="chart-container" style="height: 350px;">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Planet Cards (Dynamic List) -->
+                <div class="space-y-4">
+                    
+                    <!-- TRAPPIST-1e -->
+                    <div class="planet-card bg-white p-6 rounded-xl border border-stone-200 cursor-pointer" onclick="updateRadar('TRAPPIST-1e')">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="text-xl font-bold text-slate-900">TRAPPIST-1e</h4>
+                                <p class="text-xs text-amber-600 font-mono mt-1">Distance: 40 Light Years</p>
+                            </div>
+                            <span class="px-2 py-1 bg-green-100 text-green-800 text-xs font-bold rounded">ESI: 0.85</span>
+                        </div>
+                        <p class="text-sm text-slate-600 mt-3">
+                            One of seven rocky worlds orbiting an ultracool dwarf. It is likely rocky and could support liquid water.
+                        </p>
+                        <div class="grid grid-cols-3 gap-4 mt-4 text-center">
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">0.92</div>
+                                <div class="text-[10px] uppercase text-slate-400">Radius (R⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">0.77</div>
+                                <div class="text-[10px] uppercase text-slate-400">Mass (M⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">6 Days</div>
+                                <div class="text-[10px] uppercase text-slate-400">Orbit</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Proxima Centauri b -->
+                    <div class="planet-card bg-white p-6 rounded-xl border border-stone-200 cursor-pointer" onclick="updateRadar('Proxima b')">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="text-xl font-bold text-slate-900">Proxima Centauri b</h4>
+                                <p class="text-xs text-amber-600 font-mono mt-1">Distance: 4.2 Light Years</p>
+                            </div>
+                            <span class="px-2 py-1 bg-green-100 text-green-800 text-xs font-bold rounded">ESI: 0.87</span>
+                        </div>
+                        <p class="text-sm text-slate-600 mt-3">
+                            Our nearest neighbor. While in the zone, it suffers from extreme stellar flares that may have stripped its atmosphere.
+                        </p>
+                        <div class="grid grid-cols-3 gap-4 mt-4 text-center">
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">1.03</div>
+                                <div class="text-[10px] uppercase text-slate-400">Radius (R⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">1.27</div>
+                                <div class="text-[10px] uppercase text-slate-400">Mass (M⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">11 Days</div>
+                                <div class="text-[10px] uppercase text-slate-400">Orbit</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kepler-186f -->
+                    <div class="planet-card bg-white p-6 rounded-xl border border-stone-200 cursor-pointer" onclick="updateRadar('Kepler-186f')">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="text-xl font-bold text-slate-900">Kepler-186f</h4>
+                                <p class="text-xs text-amber-600 font-mono mt-1">Distance: 580 Light Years</p>
+                            </div>
+                            <span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded">ESI: 0.61</span>
+                        </div>
+                        <p class="text-sm text-slate-600 mt-3">
+                            The first Earth-size planet found in the habitable zone of another star. It orbits on the outer edge, like Mars.
+                        </p>
+                        <div class="grid grid-cols-3 gap-4 mt-4 text-center">
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">1.17</div>
+                                <div class="text-[10px] uppercase text-slate-400">Radius (R⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">1.40</div>
+                                <div class="text-[10px] uppercase text-slate-400">Mass (M⊕)</div>
+                            </div>
+                            <div>
+                                <div class="text-lg font-bold text-slate-800">130 Days</div>
+                                <div class="text-[10px] uppercase text-slate-400">Orbit</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 4: The Atmosphere Factor -->
+    <section id="atmosphere" class="py-20 bg-slate-900 text-white">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h2 class="text-3xl font-bold mb-6 brand-font">It's Not Just Distance</h2>
+            <p class="text-lg text-slate-300 mb-10 leading-relaxed">
+                A planet can be in the "perfect" location but still be uninhabitable. The atmosphere acts as a blanket. Too thin (Mars), and heat escapes. Too thick (Venus), and heat is trapped forever.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Mars -->
+                <div class="group relative overflow-hidden rounded-2xl bg-slate-800 border border-slate-700 p-6 hover:bg-slate-750 transition-all">
+                    <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl font-bold">M</div>
+                    <div class="relative z-10">
+                        <h3 class="text-xl font-bold text-red-400 mb-2">Thin Atmosphere</h3>
+                        <p class="text-sm text-slate-400 mb-4">Carbon Dioxide (95%)<br>Pressure: 0.006 atm</p>
+                        <div class="h-2 w-full bg-slate-700 rounded-full overflow-hidden mb-2">
+                            <div class="h-full bg-red-500 w-[10%]"></div>
+                        </div>
+                        <p class="text-xs text-slate-500">Heat Retention</p>
+                    </div>
+                </div>
+
+                <!-- Earth -->
+                <div class="group relative overflow-hidden rounded-2xl bg-slate-800 border border-blue-500/50 p-6 shadow-[0_0_30px_rgba(59,130,246,0.2)]">
+                    <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl font-bold">E</div>
+                    <div class="relative z-10">
+                        <h3 class="text-xl font-bold text-blue-400 mb-2">Balanced</h3>
+                        <p class="text-sm text-slate-400 mb-4">Nitrogen/Oxygen<br>Pressure: 1.0 atm</p>
+                        <div class="h-2 w-full bg-slate-700 rounded-full overflow-hidden mb-2">
+                            <div class="h-full bg-blue-500 w-[40%]"></div>
+                        </div>
+                        <p class="text-xs text-slate-500">Heat Retention</p>
+                    </div>
+                </div>
+
+                <!-- Venus -->
+                <div class="group relative overflow-hidden rounded-2xl bg-slate-800 border border-slate-700 p-6 hover:bg-slate-750 transition-all">
+                    <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl font-bold">V</div>
+                    <div class="relative z-10">
+                        <h3 class="text-xl font-bold text-yellow-400 mb-2">Runaway</h3>
+                        <p class="text-sm text-slate-400 mb-4">Carbon Dioxide (96%)<br>Pressure: 92 atm</p>
+                        <div class="h-2 w-full bg-slate-700 rounded-full overflow-hidden mb-2">
+                            <div class="h-full bg-yellow-500 w-[100%]"></div>
+                        </div>
+                        <p class="text-xs text-slate-500">Heat Retention</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-12 p-6 bg-slate-800 rounded-xl border border-slate-700">
+                <h4 class="font-bold text-white mb-2">The Definition of Habitability is Evolving</h4>
+                <p class="text-sm text-slate-400">
+                    With the James Webb Space Telescope (JWST), we are moving beyond just finding planets in the zone. We are now sniffing their atmospheres for "Biosignatures"—gases like Oxygen, Methane, and Ozone that suggest biological activity.
+                </p>
+
+                <!-- LLM Feature 2 Input -->
+                <div class="mt-6 flex flex-col md:flex-row gap-3">
+                    <input type="text" id="biosig-query" placeholder="Ask about Biosignatures (e.g., What is phosphine?)" class="flex-grow rounded-lg p-3 text-sm text-slate-900 border-none focus:ring-amber-500 focus:border-amber-500" />
+                    <button onclick="askAtmosphereQuestion()" id="biosig-btn" class="flex-shrink-0 bg-amber-500 text-slate-900 font-bold py-3 px-4 rounded-lg hover:bg-amber-600 transition-colors">
+                        Ask the Exoplanet LLM ✨
+                    </button>
+                </div>
+
+                <!-- LLM Feature 2 Output -->
+                <div id="biosig-output" class="mt-4 p-4 bg-slate-700 rounded-xl border border-slate-600 hidden text-left">
+                    <h4 class="text-sm font-bold text-white mb-2">LLM Response:</h4>
+                    <div id="biosig-content" class="text-sm text-slate-300 leading-relaxed"></div>
+                    <div id="biosig-citations" class="mt-3 border-t border-slate-600 pt-2 text-[10px] text-slate-400 hidden"></div>
+                </div>
+                <div id="biosig-loading" class="mt-4 p-4 bg-slate-700 rounded-xl border border-slate-600 text-center text-sm text-amber-400 hidden">
+                    Consulting the cosmic database...
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-stone-200 py-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-slate-500 text-sm">
+                Created based on current Astrophysical Consensus • 2024 Research Synthesis • Copyright(Afranium)
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // --- GEMINI API SETUP ---
+        const API_URL_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=';
+        const API_KEY = ""; // Canvas runtime provides this
+        
+        async function exponentialBackoffFetch(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    } else if (response.status === 429 && i < maxRetries - 1) {
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    } else {
+                        const errorData = await response.json();
+                        console.error('API Error:', response.status, errorData);
+                        throw new Error(`API request failed with status ${response.status}`);
+                    }
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        throw error;
+                    }
+                    // Wait before retrying (delay handled above)
+                }
+            }
+        }
+
+        function renderLLMOutput(contentId, citationsId, result) {
+            const contentDiv = document.getElementById(contentId);
+            const citationsDiv = document.getElementById(citationsId);
+            const parent = contentDiv.parentElement;
+
+            if (result && result.text) {
+                contentDiv.innerHTML = result.text.replace(/\n/g, '<br>');
+                
+                if (result.sources && result.sources.length > 0) {
+                    citationsDiv.innerHTML = 'Sources: ' + result.sources.map((s, i) => 
+                        `<a href="${s.uri}" target="_blank" class="underline text-indigo-400 hover:text-indigo-300">${i + 1}. ${s.title}</a>`
+                    ).join(' | ');
+                    citationsDiv.classList.remove('hidden');
+                } else {
+                    citationsDiv.classList.add('hidden');
+                }
+
+                parent.classList.remove('hidden');
+            } else {
+                contentDiv.textContent = "Error: Could not retrieve a valid analysis.";
+                citationsDiv.classList.add('hidden');
+                parent.classList.remove('hidden');
+            }
+        }
+        
+        // --- LLM FEATURE 1: PLANETARY PROFILE GENERATOR ---
+        async function generatePlanetaryProfile() {
+            const L = parseFloat(lumSlider.value);
+            const D = parseFloat(distSlider.value);
+            const T_c = document.getElementById('temp-display').textContent;
+            const state = statusBadge.textContent;
+            
+            const outputDiv = document.getElementById('profile-output');
+            const loadingDiv = document.getElementById('profile-loading');
+            const button = document.getElementById('profile-btn');
+
+            outputDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+            button.disabled = true;
+
+            try {
+                // Determine star type context
+                let starType;
+                if (L <= 0.5) { starType = "M-dwarf (Red Dwarf)"; }
+                else if (L <= 1.5) { starType = "G-type (Sun-like)"; }
+                else { starType = "F or A-type (Giant)"; }
+                
+                const userQuery = `Analyze a hypothetical exoplanet orbiting a ${starType} star with Luminosity ${L.toFixed(1)} L☉, located at ${D.toFixed(2)} AU. The current estimated temperature is ${T_c}, and the habitability state is '${state}'. Provide a concise, single-paragraph profile of this exoplanet's potential habitability, outlining the star type's characteristics, the planet's orbital environment (tides, flux), and the likelihood of supporting liquid water.`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: {
+                        parts: [{ text: "Act as an expert exoplanet scientist. Synthesize the provided data into a formal, clear, and concise planetary profile (max 5 sentences)." }]
+                    }
+                };
+
+                const response = await exponentialBackoffFetch(API_URL_BASE + API_KEY, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                
+                let profileResult = { text: "Error: No data received.", sources: [] };
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    profileResult.text = candidate.content.parts[0].text;
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        profileResult.sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title);
+                    }
+                }
+                renderLLMOutput('profile-content', 'profile-citations', profileResult);
+
+            } catch (error) {
+                document.getElementById('profile-content').textContent = `Failed to generate profile: ${error.message}`;
+                document.getElementById('profile-citations').classList.add('hidden');
+                outputDiv.classList.remove('hidden');
+            } finally {
+                loadingDiv.classList.add('hidden');
+                button.disabled = false;
+            }
+        }
+
+        // --- LLM FEATURE 2: BIOSIGNATURE Q&A ---
+        async function askAtmosphereQuestion() {
+            const queryInput = document.getElementById('biosig-query');
+            const userQuery = queryInput.value.trim();
+            
+            const outputDiv = document.getElementById('biosig-output');
+            const loadingDiv = document.getElementById('biosig-loading');
+            const button = document.getElementById('biosig-btn');
+
+            if (!userQuery) {
+                queryInput.placeholder = "Please enter a question about exoplanet science.";
+                return;
+            }
+
+            outputDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+            button.disabled = true;
+
+            try {
+                const query = `Answer this question about exoplanet atmospheric science or biosignatures: ${userQuery}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: query }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: {
+                        parts: [{ text: "Act as a leading astrobiologist. Provide a direct, factual, and concise answer (max 4 sentences) to the user's question, focusing on relevance to habitability." }]
+                    }
+                };
+
+                const response = await exponentialBackoffFetch(API_URL_BASE + API_KEY, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                
+                let answerResult = { text: "Error: No data received.", sources: [] };
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    answerResult.text = candidate.content.parts[0].text;
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        answerResult.sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title);
+                    }
+                }
+                renderLLMOutput('biosig-content', 'biosig-citations', answerResult);
+                queryInput.value = '';
+
+            } catch (error) {
+                document.getElementById('biosig-content').textContent = `Failed to get answer: ${error.message}`;
+                document.getElementById('biosig-citations').classList.add('hidden');
+                outputDiv.classList.remove('hidden');
+            } finally {
+                loadingDiv.classList.add('hidden');
+                button.disabled = false;
+            }
+        }
+
+
+        // --- DATA STORE ---
+        const planets = {
+            'Earth': { radius: 1, mass: 1, flux: 1, color: 'rgba(59, 130, 246, 0.5)', borderColor: 'rgb(59, 130, 246)' },
+            'Mars': { radius: 0.53, mass: 0.11, flux: 0.43, color: 'rgba(239, 68, 68, 0.5)', borderColor: 'rgb(239, 68, 68)' },
+            'TRAPPIST-1e': { radius: 0.92, mass: 0.77, flux: 0.66, color: 'rgba(16, 185, 129, 0.5)', borderColor: 'rgb(16, 185, 129)' },
+            'Proxima b': { radius: 1.03, mass: 1.27, flux: 0.65, color: 'rgba(245, 158, 11, 0.5)', borderColor: 'rgb(245, 158, 11)' },
+            'Kepler-186f': { radius: 1.17, mass: 1.4, flux: 0.29, color: 'rgba(139, 92, 246, 0.5)', borderColor: 'rgb(139, 92, 246)' }
+        };
+
+        // --- INTERACTION 1: SIMULATOR LOGIC ---
+        const lumSlider = document.getElementById('lum-slider');
+        const distSlider = document.getElementById('dist-slider');
+        const lumVal = document.getElementById('lum-val');
+        const distVal = document.getElementById('dist-val');
+        const tempDisplay = document.getElementById('temp-display');
+        const statusBadge = document.getElementById('status-badge');
+        
+        const simPlanet = document.getElementById('sim-planet');
+        const simStar = document.getElementById('sim-star');
+        const hzZone = document.getElementById('hz-zone');
+
+        function updateSimulator() {
+            const L = parseFloat(lumSlider.value); // Luminosity in Solar Units
+            const D = parseFloat(distSlider.value); // Distance in AU
+            
+            // Text Updates
+            lumVal.textContent = L.toFixed(1) + " L☉";
+            distVal.textContent = D.toFixed(1) + " AU";
+
+            // Visual Updates
+            // 1. Move Planet (Scale: 0-5 AU maps to 0-100% of container width approx)
+            // We clamp it to stay inside the box
+            const maxAu = 5.0;
+            const posPercent = (D / maxAu) * 90; // Keep slightly away from edge
+            simPlanet.style.left = `${posPercent + 5}%`; // Offset for visual padding
+
+            // 2. Resize/Color Star
+            const starScale = 0.8 + (L * 0.2); 
+            simStar.style.transform = `scale(${starScale})`;
+            simStar.style.opacity = 0.5 + (L * 0.125);
+
+            // 3. Move Zone
+            // HZ approx calculation: Inner ~ sqrt(L/1.1), Outer ~ sqrt(L/0.53)
+            // Simplified: Inner = 0.75 * sqrt(L), Outer = 1.7 * sqrt(L)
+            // Actually let's use: d_inner = sqrt(L/1.1), d_outer = sqrt(L/0.53)
+            // Earth: L=1. Inner=0.95, Outer=1.37 approx
+            
+            const innerAU = Math.sqrt(L / 1.1);
+            const outerAU = Math.sqrt(L / 0.53);
+            
+            const innerPercent = (innerAU / maxAu) * 90 + 5;
+            const outerPercent = (outerAU / maxAu) * 90 + 5;
+            const widthPercent = outerPercent - innerPercent;
+
+            hzZone.style.left = `${innerPercent}%`;
+            hzZone.style.width = `${widthPercent}%`;
+
+            // 4. Calculate Temp (Simplified Blackbody T ~ L^0.25 / D^0.5)
+            // Approximation: T_earth = 255K (-18C). 
+            // T_new = 255 * (L^0.25) / (D^0.5)
+            
+            const tempK = 255 * (Math.pow(L, 0.25) / Math.pow(D, 0.5));
+            const tempC = Math.round(tempK - 273.15);
+
+            tempDisplay.textContent = `${tempC}°C`;
+
+            // 5. Determine State
+            let state = "Frozen";
+            let color = "bg-blue-100 text-blue-800";
+            
+            // Assuming subtle greenhouse effect adds ~30C (like Earth)
+            const surfaceTemp = tempC + 33; 
+            
+            if (surfaceTemp > 100) {
+                state = "Steam / Vapor";
+                color = "bg-red-100 text-red-800";
+                simPlanet.style.backgroundColor = "#fb7185"; // Reddish
+            } else if (surfaceTemp >= 0 && surfaceTemp <= 100) {
+                state = "Liquid Water (Habitable)";
+                color = "bg-green-100 text-green-800";
+                simPlanet.style.backgroundColor = "#22d3ee"; // Cyan
+            } else {
+                state = "Frozen Ice";
+                color = "bg-blue-100 text-blue-800";
+                simPlanet.style.backgroundColor = "#93c5fd"; // Icy Blue
+            }
+
+            statusBadge.className = `px-2 py-1 rounded text-xs font-bold uppercase ${color}`;
+            statusBadge.textContent = state;
+        }
+
+        lumSlider.addEventListener('input', updateSimulator);
+        distSlider.addEventListener('input', updateSimulator);
+        
+        // Init
+        updateSimulator();
+
+
+        // --- CHART 1: STELLAR TYPES SCATTER ---
+        // Showing that the zone moves out for hotter stars
+        const ctxStellar = document.getElementById('stellarChart').getContext('2d');
+        
+        // Data generation for the "Zone Band"
+        const stars = [0.1, 0.5, 1.0, 1.5, 2.0]; // Solar Masses roughly
+        const innerZone = stars.map(m => ({x: Math.sqrt(Math.pow(m, 3.5)/1.1), y: m})); // Mass-Luminosity relation L ~ M^3.5 approx
+        const outerZone = stars.map(m => ({x: Math.sqrt(Math.pow(m, 3.5)/0.53), y: m}));
+        
+        // Real planets data
+        const exoplanets = [
+            { x: 1.0, y: 1.0, label: 'Earth' },
+            { x: 1.52, y: 1.0, label: 'Mars' },
+            { x: 0.05, y: 0.12, label: 'Proxima b' },
+            { x: 0.011, y: 0.08, label: 'TRAPPIST-1e' }, 
+            { x: 0.38, y: 1.0, label: 'Mercury' }, // Hot
+            { x: 1.1, y: 1.0, label: 'Optimistic Earth' }
+        ];
+
+        new Chart(ctxStellar, {
+            type: 'scatter',
+            data: {
+                datasets: [
+                    {
+                        label: 'Planets',
+                        data: exoplanets,
+                        backgroundColor: (ctx) => {
+                            // Simple color logic based on "y" (Star Mass) roughly? No, let's keep it uniform or specific
+                            return '#f59e0b';
+                        },
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    },
+                    {
+                        // Visualization of the Habitable Zone (Simplified visual trick)
+                        type: 'line',
+                        label: 'Inner HZ Boundary',
+                        data: [
+                            {x: 0.03, y: 0.1}, {x: 0.95, y: 1.0}, {x: 1.7, y: 2.0}
+                        ],
+                        borderColor: 'rgba(34, 197, 94, 0.5)',
+                        borderDash: [5, 5],
+                        fill: false,
+                        pointRadius: 0,
+                        tension: 0.4
+                    },
+                    {
+                        type: 'line',
+                        label: 'Outer HZ Boundary',
+                        data: [
+                             {x: 0.07, y: 0.1}, {x: 1.6, y: 1.0}, {x: 3.2, y: 2.0}
+                        ],
+                        borderColor: 'rgba(59, 130, 246, 0.5)',
+                        borderDash: [5, 5],
+                        fill: '-1', // Fill to previous dataset
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)', // The Zone Color
+                        pointRadius: 0,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'logarithmic',
+                        title: { display: true, text: 'Distance from Star (AU) - Log Scale' },
+                        min: 0.01,
+                        max: 10
+                    },
+                    y: {
+                        title: { display: true, text: 'Star Mass (Solar Masses)' },
+                        min: 0,
+                        max: 2.5
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.raw.label ? context.raw.label : '';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // --- CHART 2: RADAR CHART (COMPARISON) ---
+        const ctxRadar = document.getElementById('radarChart').getContext('2d');
+        let radarChart;
+
+        function initRadar() {
+            const data = {
+                labels: ['Radius (R⊕)', 'Mass (M⊕)', 'Stellar Flux (S⊕)', 'ESI Score (Normalized)', 'Likelihood of Rock (Normalized)'],
+                datasets: [{
+                    label: 'Earth (Baseline)',
+                    data: [1, 1, 1, 1, 1],
+                    fill: true,
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderColor: 'rgb(59, 130, 246)',
+                    pointBackgroundColor: 'rgb(59, 130, 246)',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: 'rgb(59, 130, 246)'
+                }]
+            };
+
+            radarChart = new Chart(ctxRadar, {
+                type: 'radar',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { display: false },
+                            suggestedMin: 0,
+                            suggestedMax: 1.5,
+                            ticks: { display: false } // clean look
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+            // Initial call to update radar with a candidate to fill the secondary dataset
+            updateRadar('TRAPPIST-1e');
+        }
+
+        function updateRadar(planetName) {
+            // Get comparison planet data
+            const target = planets[planetName];
+            
+            // We need a baseline to compare against. Let's use the dropdown value.
+            const baselineKey = document.getElementById('planet-selector').value === 'mars' ? 'Mars' : 'Earth';
+            const baseline = planets[baselineKey];
+
+            // Update Dataset 0 (Baseline)
+            radarChart.data.datasets[0].label = baselineKey;
+            // ESI, Rock likelihood are approximated as 1.0 for the baseline comparison
+            radarChart.data.datasets[0].data = [baseline.radius, baseline.mass, baseline.flux, 1.0, 1.0]; 
+            radarChart.data.datasets[0].borderColor = baseline.borderColor;
+            radarChart.data.datasets[0].backgroundColor = baseline.color;
+
+            // Update Dataset 1 (Target) - create if doesn't exist, update if does
+            if (radarChart.data.datasets.length < 2) {
+                radarChart.data.datasets.push({
+                    label: planetName,
+                    data: [],
+                    fill: true,
+                    pointBackgroundColor: target.borderColor,
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: target.borderColor
+                });
+            }
+
+            // Target data
+            radarChart.data.datasets[1].label = planetName;
+            radarChart.data.datasets[1].data = [
+                target.radius, 
+                target.mass, 
+                // Flux is normalized to Earth (1.0)
+                target.flux, 
+                // Placeholder ESI (normalized to 1.0 for Earth)
+                (planetName === 'TRAPPIST-1e' ? 0.85 : (planetName === 'Proxima b' ? 0.87 : 0.61)) * 1.2, // Boosted slightly for visual difference
+                0.9   // Likelihood of Rock dummy
+            ];
+            radarChart.data.datasets[1].borderColor = target.borderColor;
+            radarChart.data.datasets[1].backgroundColor = target.color;
+
+            radarChart.update();
+        }
+
+        // Listener for comparison baseline change
+        document.getElementById('planet-selector').addEventListener('change', (e) => {
+            // Reset to default (TRAPPIST-1e) on changing baseline
+            updateRadar('TRAPPIST-1e'); 
+        });
+
+        // Init Radar
+        initRadar();
+
+    </script>
+</body>
+</html>
